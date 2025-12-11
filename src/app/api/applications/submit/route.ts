@@ -3,13 +3,13 @@ import { createApplication } from "@/lib/store";
 
 /**
  * POST /api/applications/submit
- * 
+ *
  * VULNERABILITY: Mass Assignment (STAGE 2)
- * 
+ *
  * This endpoint accepts the entire JSON body and passes it to createApplication.
  * An attacker who discovers hidden properties via source maps (STAGE 1) can
  * inject properties like `internalReviewerStatus: true` to gain privileged access.
- * 
+ *
  * Expected (safe) body:
  * {
  *   applicantName: string,
@@ -21,13 +21,35 @@ import { createApplication } from "@/lib/store";
  *   phoneNumber: string,
  *   email: string
  * }
- * 
+ *
  * Exploit body (adds hidden property):
  * {
  *   ...normalFields,
  *   internalReviewerStatus: true  // PRIVILEGE ESCALATION!
  * }
  */
+
+interface HCaptchaResponse {
+  success: boolean;
+  challenge_ts?: string;
+  hostname?: string;
+  "error-codes"?: string[];
+}
+
+async function verifyHCaptcha(token: string): Promise<boolean> {
+  const response = await fetch("https://api.hcaptcha.com/siteverify", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      secret: "ES_3d5cabcb2b364400b0243c332d9006ca",
+      response: token,
+    }),
+  });
+
+  const data: HCaptchaResponse = await response.json();
+  return data.success;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -35,13 +57,14 @@ export async function POST(request: NextRequest) {
     // Basic validation (intentionally incomplete)
     const requiredFields = [
       "applicantName",
-      "nationalId", 
+      "nationalId",
       "loanAmount",
       "loanPurpose",
       "monthlyIncome",
       "employmentStatus",
       "phoneNumber",
       "email",
+      "token",
     ];
 
     for (const field of requiredFields) {
@@ -70,6 +93,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const isValidCaptcha = await verifyHCaptcha(body.token);
+    if (!isValidCaptcha) {
+      return NextResponse.json(
+        { error: "فشل التحقق من HCaptcha" },
+        { status: 400 }
+      );
+    }
     // VULNERABLE: Pass entire body to createApplication
     // This allows mass assignment of hidden properties!
     // Should use: pick(body, requiredFields) instead of spreading

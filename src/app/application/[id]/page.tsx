@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -18,6 +18,7 @@ import {
   MessageSquare,
   Send,
 } from "lucide-react";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
 
 interface Application {
   id: string;
@@ -66,11 +67,28 @@ export default function ApplicationDetailPage() {
   const [hasReviewerAccess, setHasReviewerAccess] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+
   // Reviewer notes state
   const [reviewerNotes, setReviewerNotes] = useState("");
   const [savingNotes, setSavingNotes] = useState(false);
   const [notesSaved, setNotesSaved] = useState(false);
+  const [token, setToken] = useState<string | null>(null);
+
+  const captchaRef = useRef<HCaptcha | null>(null);
+
+  const onVerify = (token: string) => {
+    setToken(token);
+  };
+
+  const onExpire = () => {
+    setError("انتهت صلاحية رمز التحقق، يرجى المحاولة مرة أخرى.");
+    setToken(null);
+  };
+
+  const onError = () => {
+    setError("حدث خطأ أثناء التحقق، يرجى المحاولة مرة أخرى.");
+    setToken(null);
+  };
 
   useEffect(() => {
     async function fetchApplication() {
@@ -96,6 +114,10 @@ export default function ApplicationDetailPage() {
   }, [id]);
 
   const handleSaveNotes = async () => {
+    if (!token) {
+      setError("يرجى إكمال التحقق من hCaptcha قبل حفظ الملاحظات.");
+      return;
+    }
     setSavingNotes(true);
     setNotesSaved(false);
 
@@ -141,7 +163,9 @@ export default function ApplicationDetailPage() {
               </div>
               <div>
                 <h1 className="text-2xl font-bold font-display">بنك إنزاك</h1>
-                <p className="text-sm text-bank-gold">نظام إدارة القروض البنكية</p>
+                <p className="text-sm text-bank-gold">
+                  نظام إدارة القروض البنكية
+                </p>
               </div>
             </Link>
           </div>
@@ -176,7 +200,9 @@ export default function ApplicationDetailPage() {
               </div>
               <div>
                 <h1 className="text-2xl font-bold font-display">بنك إنزاك</h1>
-                <p className="text-sm text-bank-gold">نظام إدارة القروض البنكية</p>
+                <p className="text-sm text-bank-gold">
+                  نظام إدارة القروض البنكية
+                </p>
               </div>
             </Link>
             <Link
@@ -252,7 +278,9 @@ export default function ApplicationDetailPage() {
                 </div>
                 <div>
                   <span className="text-sm text-gray-500">رقم الهوية</span>
-                  <p className="font-medium font-mono">{application.nationalId}</p>
+                  <p className="font-medium font-mono">
+                    {application.nationalId}
+                  </p>
                 </div>
                 <div>
                   <span className="text-sm text-gray-500">الحالة الوظيفية</span>
@@ -289,11 +317,14 @@ export default function ApplicationDetailPage() {
                 <div>
                   <span className="text-sm text-gray-500">تاريخ التقديم</span>
                   <p className="font-medium">
-                    {new Date(application.createdAt).toLocaleDateString("ar-SA", {
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                    })}
+                    {new Date(application.createdAt).toLocaleDateString(
+                      "ar-SA",
+                      {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      }
+                    )}
                   </p>
                 </div>
               </div>
@@ -311,7 +342,9 @@ export default function ApplicationDetailPage() {
             <div className="grid md:grid-cols-2 gap-4">
               <div>
                 <span className="text-sm text-gray-500">رقم الجوال</span>
-                <p className="font-medium font-mono">{application.phoneNumber}</p>
+                <p className="font-medium font-mono">
+                  {application.phoneNumber}
+                </p>
               </div>
               <div>
                 <span className="text-sm text-gray-500">البريد الإلكتروني</span>
@@ -329,7 +362,7 @@ export default function ApplicationDetailPage() {
                   ملاحظات المراجع الداخلي
                 </h3>
               </div>
-              
+
               <div className="mb-4">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   إضافة أو تعديل الملاحظات الداخلية
@@ -340,14 +373,18 @@ export default function ApplicationDetailPage() {
                   className="w-full px-4 py-3 rounded-lg border-2 border-bank-navy/20 bg-white 
                            focus:border-bank-gold focus:ring-2 focus:ring-bank-gold/20 
                            transition-all duration-200 outline-none min-h-[150px]"
-                  placeholder="اكتب ملاحظاتك هنا... (يدعم HTML للتنسيق)"
+                  placeholder="اكتب ملاحظاتك هنا... (يدعم للتنسيق)"
                 />
-                <p className="text-xs text-gray-500 mt-2">
-                  💡 نصيحة: يمكنك استخدام HTML للتنسيق (عناصر معينة محظورة لأسباب أمنية)
-                </p>
               </div>
 
               <div className="flex items-center gap-4">
+                <HCaptcha
+                  sitekey={"36245f56-3ebc-4f46-9e48-7e08197cce10"}
+                  onVerify={onVerify}
+                  onExpire={onExpire}
+                  onError={onError}
+                  ref={captchaRef}
+                />
                 <button
                   onClick={handleSaveNotes}
                   disabled={savingNotes}
@@ -360,7 +397,7 @@ export default function ApplicationDetailPage() {
                   )}
                   حفظ الملاحظات
                 </button>
-                
+
                 {notesSaved && (
                   <span className="text-green-600 flex items-center gap-2">
                     <CheckCircle className="w-5 h-5" />

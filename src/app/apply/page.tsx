@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, ChevronLeft, Loader2, CheckCircle } from "lucide-react";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
 
 // STAGE 1 HINT: This interface has hidden properties!
 // Check the source map to discover them...
@@ -45,7 +46,19 @@ export default function ApplyPage() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [applicationId, setApplicationId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const captchaRef = useRef<HCaptcha | null>(null);
+  const onVerify = (token: string) => {
+    setToken(token);
+  };
 
+  const onExpire = () => {
+    setToken(null);
+  };
+  const onError = () => {
+    setError("حدث خطأ في التحقق من hCaptcha. يرجى المحاولة مرة أخرى.");
+    setToken(null);
+  };
   const [formData, setFormData] = useState<ApplicationFormData>({
     applicantName: "",
     nationalId: "",
@@ -70,6 +83,10 @@ export default function ApplyPage() {
     setError(null);
 
     try {
+      if (!token) {
+        setError("يرجى إكمال التحقق من hCaptcha قبل تقديم الطلب.");
+        return;
+      }
       // STAGE 2 VULNERABILITY: Mass Assignment
       // The API accepts any JSON body properties
       // Attacker can inject: { ...formData, internalReviewerStatus: true }
@@ -80,6 +97,7 @@ export default function ApplyPage() {
           ...formData,
           loanAmount: parseFloat(formData.loanAmount),
           monthlyIncome: parseFloat(formData.monthlyIncome),
+          token,
         }),
       });
 
@@ -103,6 +121,8 @@ export default function ApplyPage() {
       setError(err instanceof Error ? err.message : "حدث خطأ غير متوقع");
     } finally {
       setIsSubmitting(false);
+      captchaRef.current?.resetCaptcha();
+      setToken(null);
     }
   };
 
@@ -118,7 +138,9 @@ export default function ApplyPage() {
                 </div>
                 <div>
                   <h1 className="text-2xl font-bold font-display">بنك إنزاك</h1>
-                  <p className="text-sm text-bank-gold">نظام إدارة القروض البنكية</p>
+                  <p className="text-sm text-bank-gold">
+                    نظام إدارة القروض البنكية
+                  </p>
                 </div>
               </Link>
             </div>
@@ -133,9 +155,7 @@ export default function ApplyPage() {
             <h2 className="text-2xl font-bold text-bank-navy mb-4 font-display">
               تم تقديم الطلب بنجاح!
             </h2>
-            <p className="text-gray-600 mb-6">
-              رقم الطلب الخاص بك هو:
-            </p>
+            <p className="text-gray-600 mb-6">رقم الطلب الخاص بك هو:</p>
             <div className="bg-bank-navy/5 rounded-lg p-4 mb-6">
               <code className="text-2xl font-bold text-bank-gold">
                 {applicationId}
@@ -145,16 +165,10 @@ export default function ApplyPage() {
               احتفظ بهذا الرقم لمتابعة حالة طلبك
             </p>
             <div className="flex flex-col gap-3">
-              <Link
-                href={`/application/${applicationId}`}
-                className="btn-gold"
-              >
+              <Link href={`/application/${applicationId}`} className="btn-gold">
                 عرض تفاصيل الطلب
               </Link>
-              <Link
-                href="/"
-                className="btn-primary"
-              >
+              <Link href="/" className="btn-primary">
                 العودة للرئيسية
               </Link>
             </div>
@@ -176,7 +190,9 @@ export default function ApplyPage() {
               </div>
               <div>
                 <h1 className="text-2xl font-bold font-display">بنك إنزاك</h1>
-                <p className="text-sm text-bank-gold">نظام إدارة القروض البنكية</p>
+                <p className="text-sm text-bank-gold">
+                  نظام إدارة القروض البنكية
+                </p>
               </div>
             </Link>
             <Link
@@ -355,6 +371,14 @@ export default function ApplyPage() {
                 </select>
               </div>
             </div>
+
+            <HCaptcha
+              sitekey={"36245f56-3ebc-4f46-9e48-7e08197cce10"}
+              onVerify={onVerify}
+              onExpire={onExpire}
+              onError={onError}
+              ref={captchaRef}
+            />
 
             {/* Submit Button */}
             <div className="mt-8">
